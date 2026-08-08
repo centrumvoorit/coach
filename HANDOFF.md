@@ -7,6 +7,13 @@ The durable "why" behind choices goes in `decisions.md`, not here.
 
 ## Current state (2026-08-06)
 
+- **Dutch support (branch `claude/dutch-language-plan-kxvjdb`, 2026-08-08)**:
+  full build plan in `PLAN-NL.md`; phases 0+1 implemented on that branch
+  (meetingLanguage setting + Parakeet v3 for nl / SFSpeech nl-NL — en
+  unchanged on v2). Written on Linux, NOT yet built: run
+  `xcodegen` + `./scripts/push-gate.sh` on a Mac, then the NL spike (set
+  language to Nederlands, real Dutch audio) before starting phases 2–4.
+  Why-notes in decisions.md 2026-08-08.
 - **v0.17.0 SHIPPED** (CI gate → DMG → appcast 0.17.0 → site deployed).
   Contents, all gate-green (decisions.md 2026-08-06 ×3 has the why):
   - Memory: model warms on meeting-detect (not launch), unloads after

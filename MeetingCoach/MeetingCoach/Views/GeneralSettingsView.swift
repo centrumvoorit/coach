@@ -80,6 +80,17 @@ struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Meeting language") {
+                Picker("Language", selection: $settings.meetingLanguage) {
+                    ForEach(MeetingLanguage.allCases, id: \.self) { lang in
+                        Text(lang.displayName).tag(lang)
+                    }
+                }
+                Text("The language your meetings are held in — applies to transcription, coaching and notes, not the app interface. Takes effect at the next session; switching may download a different transcription model (~600 MB).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Import from Granola") {
                 HStack {
                     Button("Import Granola export (CSV)…") { importGranolaCSV() }

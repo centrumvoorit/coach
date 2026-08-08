@@ -13,27 +13,38 @@ actor ParakeetEngine {
     static let shared = ParakeetEngine()
 
     private var manager: AsrManager?
+    private var loadedVersion: AsrModelVersion?
 
     /// True when the Parakeet model files are already on disk, so loading
     /// needs no network. Mirrors the exact check downloadAndLoad performs
     /// before deciding to fetch. Checked at session start so a fresh install
     /// is never blocked behind the ~600 MB download — it starts on the
     /// SFSpeech fallback instead while the model fetches in the background.
-    nonisolated static var isCachedOnDisk: Bool {
-        AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: .v2), version: .v2)
+    ///
+    /// The version parameter picks the model: v2 (English, the default —
+    /// keeps the symlinked test rig and English callers unchanged) or v3
+    /// (multilingual, used for Dutch). Each version caches in its own
+    /// directory, so both can be on disk at once.
+    nonisolated static func isCachedOnDisk(version: AsrModelVersion = .v2) -> Bool {
+        AsrModels.modelsExist(at: AsrModels.defaultCacheDirectory(for: version), version: version)
     }
 
     /// Load the engine, downloading models on first run (~600 MB, cached in
     /// Application Support/FluidAudio). Returns false if unavailable — the
-    /// caller falls back to SFSpeechRecognizer.
-    func ensureLoaded() async -> Bool {
-        if manager != nil { return true }
+    /// caller falls back to SFSpeechRecognizer. A version switch (language
+    /// flip between sessions) drops the loaded manager and reloads; that
+    /// costs a few seconds once, at session start.
+    func ensureLoaded(version: AsrModelVersion = .v2) async -> Bool {
+        if manager != nil, loadedVersion == version { return true }
+        manager = nil
+        loadedVersion = nil
         do {
-            let models = try await AsrModels.downloadAndLoad(version: .v2)
+            let models = try await AsrModels.downloadAndLoad(version: version)
             let m = AsrManager(config: .default)
             try await m.loadModels(models)
             manager = m
-            mclog("[Parakeet] Engine ready")
+            loadedVersion = version
+            mclog("[Parakeet] Engine ready (\(version))")
             return true
         } catch {
             mclog("[Parakeet] Engine unavailable: \(error.localizedDescription)")

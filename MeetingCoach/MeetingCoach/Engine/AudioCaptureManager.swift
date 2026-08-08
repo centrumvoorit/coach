@@ -144,9 +144,13 @@ final class AudioCaptureManager: NSObject, @unchecked Sendable {
         // When the model isn't on disk yet, don't hold the session hostage
         // behind a ~600 MB download: start immediately on SFSpeech (if it can
         // run on-device) and fetch Parakeet in the background for next time.
-        if ParakeetEngine.isCachedOnDisk || !Self.sfSpeechOnDeviceAvailable {
+        // Which Parakeet model (and which SFSpeech locale) follows the
+        // meeting language: English v2, Dutch the multilingual v3.
+        let language = MeetingLanguage.active
+        if ParakeetEngine.isCachedOnDisk(version: language.asrVersion)
+            || !Self.sfSpeechOnDeviceAvailable(for: language) {
             emitStatus("Preparing transcription engine...")
-            usingParakeet = await ParakeetEngine.shared.ensureLoaded()
+            usingParakeet = await ParakeetEngine.shared.ensureLoaded(version: language.asrVersion)
         } else {
             usingParakeet = false
             Task { @MainActor in ParakeetDownloadState.shared.startIfNeeded() }
@@ -275,14 +279,15 @@ final class AudioCaptureManager: NSObject, @unchecked Sendable {
             pipe = ParakeetPipeline(speaker: speaker, sessionStart: startTime,
                                     voiceFloor: voiceFloor, commitSilence: commitSilence)
         } else {
-            guard let recognizer = SFSpeechRecognizer(locale: .init(identifier: "en-US")),
+            let locale = MeetingLanguage.active.sfLocaleIdentifier
+            guard let recognizer = SFSpeechRecognizer(locale: .init(identifier: locale)),
                   recognizer.isAvailable else {
                 throw CaptureError.speechNotAvailable
             }
             // Hard local-first constraint: audio must never route to Apple's
             // servers. Refuse to start rather than silently falling back.
             guard recognizer.supportsOnDeviceRecognition else {
-                throw CaptureError.onDeviceUnavailable
+                throw CaptureError.onDeviceUnavailable(localeIdentifier: locale)
             }
             let sf = RecognitionPipeline(speaker: speaker, recognizer: recognizer, sessionStart: startTime)
             sf.contextualHints = contextualHints
@@ -735,9 +740,10 @@ final class AudioCaptureManager: NSObject, @unchecked Sendable {
     // MARK: - Helpers
 
     /// Whether the SFSpeech fallback can honor the never-leaves-the-Mac
-    /// constraint. If it can't, session start waits for Parakeet instead.
-    private static var sfSpeechOnDeviceAvailable: Bool {
-        guard let recognizer = SFSpeechRecognizer(locale: .init(identifier: "en-US")),
+    /// constraint for this meeting language. If it can't, session start
+    /// waits for Parakeet instead.
+    private static func sfSpeechOnDeviceAvailable(for language: MeetingLanguage) -> Bool {
+        guard let recognizer = SFSpeechRecognizer(locale: .init(identifier: language.sfLocaleIdentifier)),
               recognizer.isAvailable else { return false }
         return recognizer.supportsOnDeviceRecognition
     }
@@ -1083,7 +1089,7 @@ extension AudioCaptureManager: SCStreamDelegate {
 enum CaptureError: Error, LocalizedError {
     case speechNotAvailable
     case speechNotAuthorized
-    case onDeviceUnavailable
+    case onDeviceUnavailable(localeIdentifier: String)
     case systemAudioFailed(String)
     case microphoneNotAvailable(String)
 
@@ -1091,7 +1097,8 @@ enum CaptureError: Error, LocalizedError {
         switch self {
         case .speechNotAvailable: "Speech recognition not available. Enable Dictation in System Settings > Keyboard."
         case .speechNotAuthorized: "Speech recognition not authorized. Check System Settings > Privacy > Speech Recognition."
-        case .onDeviceUnavailable: "On-device speech recognition is not available for en-US. Refusing to start: audio must never leave this Mac. Download the English dictation model in System Settings > Keyboard > Dictation."
+        case .onDeviceUnavailable(let locale):
+            "On-device speech recognition is not available for \(locale). Refusing to start: audio must never leave this Mac. Download the \(locale.hasPrefix("nl") ? "Dutch" : "English") dictation model in System Settings > Keyboard > Dictation."
         case .systemAudioFailed(let msg): msg
         case .microphoneNotAvailable(let msg): msg
         }

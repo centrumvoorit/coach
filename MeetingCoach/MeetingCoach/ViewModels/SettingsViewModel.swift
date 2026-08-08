@@ -38,6 +38,16 @@ final class SettingsViewModel {
         didSet { UserDefaults.standard.set(defaultMeetingMinutes, forKey: "defaultMeetingMinutes") }
     }
 
+    /// Language of the meetings being coached (not the app UI). Takes effect
+    /// at the next session; the download kick fetches the right Parakeet
+    /// model right away so it's ready by then.
+    var meetingLanguage: MeetingLanguage {
+        didSet {
+            UserDefaults.standard.set(meetingLanguage.rawValue, forKey: "meetingLanguage")
+            ParakeetDownloadState.shared.startIfNeeded()
+        }
+    }
+
     /// Open MeetingCoach automatically at login. Default on — meeting
     /// detection only helps if the app is running after a restart.
     var launchAtLogin: Bool {
@@ -60,6 +70,7 @@ final class SettingsViewModel {
         self.showCoachOverlay = UserDefaults.standard.object(forKey: "showCoachOverlay") as? Bool ?? true
         self.showOverlayClock = UserDefaults.standard.object(forKey: "showOverlayClock") as? Bool ?? true
         self.defaultMeetingMinutes = UserDefaults.standard.object(forKey: "defaultMeetingMinutes") as? Int ?? 0
+        self.meetingLanguage = MeetingLanguage.stored
         let storedLaunchAtLogin = UserDefaults.standard.object(forKey: "launchAtLogin") as? Bool
         self.launchAtLogin = storedLaunchAtLogin ?? true
         // Fresh installs default to the RAM-aware recommendation — the old

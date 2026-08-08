@@ -1,8 +1,10 @@
 # Plan — Nederlands in MeetingCoach
 
-Status: goedgekeurd plan, nog niet geïmplementeerd. Dit document is het bouwplan
-voor Nederlandse taalondersteuning; `PLAN.md` (het bevroren originele bouwplan)
-blijft onaangeroerd. Verkenning gedaan op commit 7bf59ce (2026-08-08); alle
+Status: fase 0 + 1 gebouwd op deze branch (2026-08-08) — validatie op macOS
+staat nog uit (`xcodegen` + push gate + NL-spike met echte audio). Fase 2–6
+nog niet begonnen. Dit document is het bouwplan voor Nederlandse
+taalondersteuning; `PLAN.md` (het bevroren originele bouwplan) blijft
+onaangeroerd. Verkenning gedaan op commit 7bf59ce (2026-08-08); alle
 regelnummers verwijzen naar die stand.
 
 ## Context

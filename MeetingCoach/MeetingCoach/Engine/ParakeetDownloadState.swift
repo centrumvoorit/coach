@@ -38,29 +38,43 @@ final class ParakeetDownloadState {
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var onReadyOnce: [@MainActor () -> Void] = []
+    /// Model version the running/last download was started for. A language
+    /// flip changes the wanted version; finish() compares against this to
+    /// know whether to chain the next fetch.
+    @ObservationIgnored private var startedVersion: AsrModelVersion?
 
     /// Start the download unless the model is cached or a download is
     /// already running. `onReady` fires exactly once when the model is
     /// available — immediately when cached, after the download otherwise,
     /// and never on failure (a retry that succeeds still fires it).
+    ///
+    /// Which model: the one for the *stored* meeting language (v2 English,
+    /// v3 multilingual). The Settings didSet calls this on every language
+    /// flip so the new model fetches ahead of the next session.
     func startIfNeeded(onReady: (@MainActor () -> Void)? = nil) {
-        if ParakeetEngine.isCachedOnDisk {
+        let version = MeetingLanguage.stored.asrVersion
+        if ParakeetEngine.isCachedOnDisk(version: version) {
             phase = .ready
+            startedVersion = version
             onReady?()
             return
         }
         if let onReady { onReadyOnce.append(onReady) }
+        // An in-flight download (possibly of the other version after a
+        // language flip) runs to completion — no cancel machinery. finish()
+        // chains the now-wanted version when they diverged.
         guard task == nil else { return }
 
+        startedVersion = version
         phase = .downloading(fraction: 0, detail: "Starting…")
         task = Task.detached(priority: .utility) {
             do {
-                _ = try await AsrModels.download(version: .v2) { progress in
+                _ = try await AsrModels.download(version: version) { progress in
                     Task { @MainActor in
                         ParakeetDownloadState.shared.apply(progress)
                     }
                 }
-                mclog("[Parakeet] Background model download complete")
+                mclog("[Parakeet] Background model download complete (\(version))")
                 await MainActor.run { ParakeetDownloadState.shared.finish(error: nil) }
             } catch {
                 mclog("[Parakeet] Background model download failed: \(error.localizedDescription)")
@@ -94,6 +108,13 @@ final class ParakeetDownloadState {
         task = nil
         if let error {
             phase = .failed(error.localizedDescription)
+            return
+        }
+        // Language flipped while this version downloaded: chain the fetch of
+        // the wanted model. Callbacks stay queued until the right model lands.
+        if startedVersion != MeetingLanguage.stored.asrVersion {
+            phase = .idle
+            startIfNeeded()
             return
         }
         phase = .ready

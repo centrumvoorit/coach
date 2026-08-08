@@ -516,3 +516,26 @@ Operational, learned twice now (v0.15.0, v0.17.0): pushing a tag does
 NOT trigger the Release workflow on this repo — the tag arrives but no
 run is created. Ship via Actions → Release → Run workflow (version
 input attaches to the existing tag). Root cause still unknown.
+
+## 2026-08-08 — Dutch meetings: Parakeet v3 for nl, English stays on v2
+
+First slice of PLAN-NL.md (the Dutch-support build plan). The multilingual
+Parakeet v3 already ships inside the pinned FluidAudio 0.15.5 — no
+dependency bump — and scores ~7.5% WER on FLEURS Dutch. English does NOT
+move to v3: FluidAudio's own guidance keeps v2 ahead on long-form English
+(and v3 returns empty transcriptions on some files), matching our original
+near-verbatim benchmark that picked v2. So the language setting maps
+en→v2, nl→v3; both model caches coexist (separate HF repo dirs, ~600 MB
+each). SFSpeech fallback locale follows the language (nl-NL), guarded by
+the existing supportsOnDeviceRecognition check — Apple publishes no static
+list of on-device locales, so runtime-check is the only honest gate.
+
+API shape: ParakeetEngine parameterizes on FluidAudio's own
+AsrModelVersion with default .v2, NOT on MeetingLanguage — tests/asr's rig
+symlink-compiles ParakeetTranscriber.swift and must never need app types.
+The MeetingLanguage→version mapping lives in Models/MeetingLanguage.swift.
+
+Session language is a snapshot: MeetingLanguage.active is re-read from the
+setting at session start only, so a mid-call Settings flip can't swap
+engines under a live pipeline. The demo pins .en (its script is
+timing-tuned English; future NL lexicon phases must not skew it).

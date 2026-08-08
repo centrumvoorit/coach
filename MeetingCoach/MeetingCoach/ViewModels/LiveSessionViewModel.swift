@@ -194,6 +194,9 @@ final class LiveSessionViewModel {
         if !noteExamples.isEmpty {
             mclog("[Training] Session tuned by coaching notes: \(noteExamples.keys.sorted().joined(separator: ", "))")
         }
+        // Snapshot the meeting language for this session — a Settings flip
+        // mid-call must not swap engines or lexicons under a live pipeline.
+        MeetingLanguage.active = MeetingLanguage.stored
         signalEngine = SignalEngine(context: context, tuning: tuning)
 
         // Tier-2 semantic coaching: silent progressive enhancement, never a
@@ -389,6 +392,10 @@ final class LiveSessionViewModel {
         let speed = speed ?? max(1, script.duration / 15)
 
         preCallContext = PreCallContext()   // neutral context → general type
+        // The bundled demo script is English and timing-tuned — pin the
+        // session language so a Dutch meeting-language setting can't skew
+        // the scripted signal choreography (no ASR runs during a demo).
+        MeetingLanguage.active = .en
         signalEngine = SignalEngine(context: preCallContext)
         semanticCoach = nil
         nameInference = nil
